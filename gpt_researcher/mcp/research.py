@@ -49,7 +49,7 @@ class MCPResearchSkill:
         logger.info(f"Conducting research using {len(selected_tools)} selected tools")
         
         try:
-            from ..llm_provider.generic.base import GenericLLMProvider
+            from ..llm_provider.generic.base import GenericLLMProvider, _message_text
             
             # Create LLM provider using the config
             provider_kwargs = {
@@ -134,17 +134,20 @@ class MCPResearchSkill:
                         logger.error(f"Error executing tool {tool_name}: {e}")
                         continue
                         
-            # Also include the LLM's own analysis/response as a result
-            if hasattr(response, 'content') and response.content:
+            # Also include the LLM's own analysis/response as a result. Reasoning models
+            # (GPT-6.3 Astra, Gemini 3, Anthropic thinking models) answer in content blocks,
+            # and every result body must be a string.
+            analysis = _message_text(response) if hasattr(response, 'content') else ""
+            if analysis:
                 llm_analysis = {
                     "title": f"LLM Analysis: {query}",
                     "href": "mcp://llm_analysis",
-                    "body": response.content
+                    "body": analysis
                 }
                 research_results.append(llm_analysis)
                 
                 # Log LLM analysis content
-                analysis_preview = response.content[:300] + "..." if len(response.content) > 300 else response.content
+                analysis_preview = analysis[:300] + "..." if len(analysis) > 300 else analysis
                 logger.debug(f"LLM Analysis: {analysis_preview}")
                 logger.info("Added LLM analysis to results")
             
